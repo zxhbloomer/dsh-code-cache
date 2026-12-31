@@ -13,6 +13,7 @@ import { LogsPage } from './pages/LogsPage.jsx'
 import { MetricsPage } from './pages/MetricsPage.jsx'
 import { OverviewPage } from './pages/OverviewPage.jsx'
 import { ProjectsPage } from './pages/ProjectsPage.jsx'
+import { createNavigation } from './navigation.mjs'
 import { ensureStyles } from './styles.mjs'
 
 export const name = 'code-cache-ui'
@@ -36,33 +37,7 @@ export function apply(ctx) {
 
   ctx.inject(['connection'], (connScope) => {
     const api = createClientApi(connScope.connection)
-
-    const navigate = (kind) => {
-      try {
-        ctx.sidebarRight?.openTab?.(kind)
-      } catch {
-        // Ignore when right sidebar is unavailable.
-      }
-    }
-
-    const openGraph = async () => {
-      try {
-        const daemon = await api.call('cbm:daemon.status', {})
-        if (daemon?.uiUrl) {
-          ctx.sidebarRight?.openTab?.('browser', { params: { url: daemon.uiUrl } })
-        }
-      } catch {
-        // Ignore when graph UI is unavailable.
-      }
-    }
-
-    const openSettings = () => {
-      try {
-        ctx.commands?.execute?.('settings', 'code-cache')
-      } catch {
-        // Settings tab stays reachable from the left sidebar button.
-      }
-    }
+    const { navigate, openGraph, openSettings } = createNavigation(connScope, api)
 
     function ComposerButtonSeat(props = {}) {
       const useSession = typeof props.useSession === 'function' ? props.useSession : null

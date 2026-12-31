@@ -776,6 +776,37 @@ ${res.raw || "\u6682\u65E0\u6570\u636E"}`);
     ), /* @__PURE__ */ import_react14.default.createElement("button", { type: "button", className: "cbm-btn cbm-btn-sm", onClick: () => load(true) }, "\u5237\u65B0\u5168\u90E8"))), /* @__PURE__ */ import_react14.default.createElement("div", { style: { overflowX: "auto" } }, /* @__PURE__ */ import_react14.default.createElement("table", { className: "cbm-table" }, /* @__PURE__ */ import_react14.default.createElement("thead", null, /* @__PURE__ */ import_react14.default.createElement("tr", null, /* @__PURE__ */ import_react14.default.createElement("th", null, "\u4ED3\u5E93 / Project"), /* @__PURE__ */ import_react14.default.createElement("th", null, "\u72B6\u6001 / \u8303\u56F4"), /* @__PURE__ */ import_react14.default.createElement("th", null, "\u89C4\u6A21"), /* @__PURE__ */ import_react14.default.createElement("th", null, "\u64CD\u4F5C"))), /* @__PURE__ */ import_react14.default.createElement("tbody", null, (data?.projects || []).map((p) => /* @__PURE__ */ import_react14.default.createElement("tr", { key: p.repoRoot }, /* @__PURE__ */ import_react14.default.createElement("td", null, /* @__PURE__ */ import_react14.default.createElement("div", { className: "cbm-mono", style: { wordBreak: "break-all" } }, p.repoRoot), /* @__PURE__ */ import_react14.default.createElement("div", { className: "cbm-muted" }, p.project, p.isWorktree ? " \xB7 worktree" : ""), (p.lastError || p.skipReason) && /* @__PURE__ */ import_react14.default.createElement("div", { style: { color: "#fca5a5" } }, p.lastError || p.skipReason)), /* @__PURE__ */ import_react14.default.createElement("td", null, /* @__PURE__ */ import_react14.default.createElement(StatusBadge, { status: p.status }), /* @__PURE__ */ import_react14.default.createElement("div", { className: "cbm-muted" }, p.scopeMode || "full")), /* @__PURE__ */ import_react14.default.createElement("td", { className: "cbm-mono" }, p.nodes || 0, " \u8282\u70B9", /* @__PURE__ */ import_react14.default.createElement("br", null), p.edges || 0, " \u8FB9"), /* @__PURE__ */ import_react14.default.createElement("td", null, /* @__PURE__ */ import_react14.default.createElement("div", { className: "cbm-row cbm-wrap" }, /* @__PURE__ */ import_react14.default.createElement("button", { type: "button", className: "cbm-btn cbm-btn-sm", onClick: () => handleProjectAction(p.repoRoot, "update") }, "\u66F4\u65B0"), /* @__PURE__ */ import_react14.default.createElement("button", { type: "button", className: "cbm-btn cbm-btn-sm", onClick: () => handleProjectAction(p.repoRoot, "rebuild") }, "\u91CD\u5EFA"), /* @__PURE__ */ import_react14.default.createElement("button", { type: "button", className: "cbm-btn cbm-btn-sm", onClick: () => handleProjectAction(p.repoRoot, "changes") }, "\u53D8\u66F4"), /* @__PURE__ */ import_react14.default.createElement("button", { type: "button", className: "cbm-btn cbm-btn-sm", onClick: () => handleProjectAction(p.repoRoot, "coverage") }, "\u8986\u76D6\u7387"), excludeInput.trim() && /* @__PURE__ */ import_react14.default.createElement("button", { type: "button", className: "cbm-btn cbm-btn-sm", onClick: () => handleProjectAction(p.repoRoot, "exclude") }, "\u6392\u9664"), p.status === "skipped" && /* @__PURE__ */ import_react14.default.createElement("button", { type: "button", className: "cbm-btn cbm-btn-sm", onClick: () => handleProjectAction(p.repoRoot, "allow") }, "\u5F3A\u5236\u653E\u884C"), /* @__PURE__ */ import_react14.default.createElement("button", { type: "button", className: "cbm-btn cbm-btn-danger cbm-btn-sm", onClick: () => handleProjectAction(p.repoRoot, "remove") }, "\u79FB\u9664"))))))))), detailText && /* @__PURE__ */ import_react14.default.createElement("section", { className: "cbm-card" }, /* @__PURE__ */ import_react14.default.createElement("div", { className: "cbm-between", style: { marginBottom: 4 } }, /* @__PURE__ */ import_react14.default.createElement("strong", null, "\u68C0\u67E5\u7ED3\u679C"), /* @__PURE__ */ import_react14.default.createElement("button", { type: "button", className: "cbm-btn cbm-btn-sm", onClick: () => setDetailText("") }, "\u5173\u95ED")), /* @__PURE__ */ import_react14.default.createElement("pre", { className: "cbm-pre cbm-mono" }, detailText)), /* @__PURE__ */ import_react14.default.createElement("section", { className: "cbm-card" }, /* @__PURE__ */ import_react14.default.createElement("strong", null, "\u540E\u53F0\u961F\u5217\uFF08", data?.queue?.length || 0, " \u7B49\u5F85\uFF09\xB7 \u6700\u8FD1\u4EFB\u52A1"), (data?.history || []).length === 0 ? /* @__PURE__ */ import_react14.default.createElement("div", { className: "cbm-muted", style: { marginTop: 4 } }, "\u6682\u65E0\u5DF2\u5B8C\u6210\u4EFB\u52A1\u3002") : (data.history || []).slice(0, 10).map((t) => /* @__PURE__ */ import_react14.default.createElement("div", { key: t.taskId, className: "cbm-between", style: { padding: "4px 0", borderBottom: "1px solid rgba(255,255,255,0.05)" } }, /* @__PURE__ */ import_react14.default.createElement("span", { className: "cbm-mono" }, t.repoRoot, " (", t.mode, "/", t.source, ")"), /* @__PURE__ */ import_react14.default.createElement("span", { className: "cbm-muted" }, t.status, " \xB7 ", t.durationMs || 0, "ms")))));
   }
 
+  // client/navigation.mjs
+  function createNavigation(scope, api) {
+    const navigate = (kind) => {
+      try {
+        scope.get("sidebarRight")?.openTab?.(kind);
+      } catch {
+      }
+    };
+    const openGraph = async () => {
+      try {
+        const daemon = await api.call("cbm:daemon.status", {});
+        if (daemon?.uiUrl) {
+          scope.get("sidebarRight")?.openTab?.("browser", { params: { url: daemon.uiUrl } });
+        }
+      } catch {
+      }
+    };
+    const openSettings = () => {
+      try {
+        const settings = scope.get("settingsNavigation");
+        if (typeof settings?.open === "function") {
+          settings.open({ section: "code-cache" });
+          return;
+        }
+        scope.get("commands")?.execute?.("settings", "code-cache");
+      } catch {
+      }
+    };
+    return { navigate, openGraph, openSettings };
+  }
+
   // client/styles.mjs
   var STYLE_ID = "dsh-code-cache-styles";
   var CSS_TEXT = `
@@ -938,27 +969,7 @@ ${res.raw || "\u6682\u65E0\u6570\u636E"}`);
     if (typeof ctx?.inject !== "function") return;
     ctx.inject(["connection"], (connScope) => {
       const api = createClientApi(connScope.connection);
-      const navigate = (kind) => {
-        try {
-          ctx.sidebarRight?.openTab?.(kind);
-        } catch {
-        }
-      };
-      const openGraph = async () => {
-        try {
-          const daemon = await api.call("cbm:daemon.status", {});
-          if (daemon?.uiUrl) {
-            ctx.sidebarRight?.openTab?.("browser", { params: { url: daemon.uiUrl } });
-          }
-        } catch {
-        }
-      };
-      const openSettings = () => {
-        try {
-          ctx.commands?.execute?.("settings", "code-cache");
-        } catch {
-        }
-      };
+      const { navigate, openGraph, openSettings } = createNavigation(connScope, api);
       function ComposerButtonSeat(props = {}) {
         const useSession = typeof props.useSession === "function" ? props.useSession : null;
         const cwd = useSession ? useSession((session) => session?.cwd) : props.cwd;
