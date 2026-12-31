@@ -101,6 +101,14 @@ const CSS_TEXT = `
   width: 100%; height: 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); overflow: hidden;
 }
 .cbm-progress > span { display: block; height: 100%; background: #22c55e; border-radius: 999px; }
+.cbm-progress-indeterminate > span {
+  width: 35%; animation: cbm-indeterminate 1.4s ease-in-out infinite;
+}
+@keyframes cbm-indeterminate {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(300%); }
+}
+.cbm-job { padding: 4px 0; display: flex; flex-direction: column; gap: 4px; }
 .cbm-nav {
   display: flex; align-items: center; gap: 4px; flex-wrap: wrap;
   padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px solid rgba(255, 255, 255, 0.08);

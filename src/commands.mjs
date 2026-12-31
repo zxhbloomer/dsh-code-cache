@@ -92,7 +92,7 @@ export function registerSlashCommands(scope, services) {
         const mode = ['fast', 'moderate', 'full'].includes(tokens[1])
           ? tokens[1]
           : (['fast', 'moderate', 'full'].includes(tokens[2]) ? tokens[2] : config?.autoIndexMode || 'fast')
-        const task = engine.enqueueIndex(target, { mode, force: sub === 'rebuild', source: 'command' })
+        const task = engine.enqueueIndex(target, { mode, force: sub === 'rebuild', rebuild: sub === 'rebuild', source: 'command' })
         return { kind: 'success', text: `已入队 ${sub} 任务 ${task.taskId}：${target} (mode=${mode})` }
       }
 

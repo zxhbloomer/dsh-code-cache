@@ -496,7 +496,18 @@ export class CodebaseMemoryClient {
     const payload = { repo_path: repoPath, mode: opts.mode || 'fast' }
     if (opts.persistence === true) payload.persistence = true
     if (opts.async === true) payload.async = true
+    if (opts.status === true) payload.status = true
     return this.callTool('index_repository', payload, opts.signal || signal)
+  }
+
+  /** Poll an async indexing job by repository path (upstream `index_repository` with status flag). */
+  indexJobStatus(repoPath, signal) {
+    return this.callTool('index_repository', { repo_path: repoPath, status: true }, signal)
+  }
+
+  /** Delete a project's graph database so the next index starts from scratch. */
+  deleteProject(project, signal) {
+    return this.callTool('delete_project', { project }, signal)
   }
 
   /** Search AST symbols while stripping empty `semantic_query` keys. */

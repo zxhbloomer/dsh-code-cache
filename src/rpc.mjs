@@ -162,6 +162,7 @@ export function createRpcHandlers(services) {
         mode: params.mode,
         persistence: params.persistence,
         force: params.force,
+        rebuild: Boolean(params.rebuild),
         source: 'manual',
       })
       return ok({ taskId: task.taskId, status: task.status })

@@ -8,6 +8,7 @@ import { createPortal } from 'react-dom'
 import { BinarySetupBar } from './BinarySetupBar.jsx'
 import { ScopeTreeList } from './ScopeTreeList.jsx'
 import { StatusBadge } from './StatusBadge.jsx'
+import { jobLabel, jobStateOf } from '../job-state.mjs'
 
 /**
  * Render the anchored Code Cache popover via portal to avoid toolbar clipping.
@@ -19,6 +20,7 @@ export function CachePopover({ open, anchorRect, data, api, onClose, onRefresh, 
   const [busy, setBusy] = useState(false)
   const [feedback, setFeedback] = useState('')
   const [showUpdateBar, setShowUpdateBar] = useState(false)
+  const [jobs, setJobs] = useState([])
 
   useEffect(() => {
     if (!open) return undefined
@@ -28,6 +30,28 @@ export function CachePopover({ open, anchorRect, data, api, onClose, onRefresh, 
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [open, onClose])
+
+  const repoRoot = data?.repoRoot
+  useEffect(() => {
+    if (!open || !repoRoot || !api?.call) return undefined
+    let alive = true
+    const loadJobs = async () => {
+      try {
+        const res = await api.call('cbm:projects.list', { refresh: false })
+        if (!alive) return
+        const mine = (res?.jobs || []).filter((j) => j.repoRoot === repoRoot)
+        setJobs(mine)
+      } catch {
+        // Transient RPC errors keep the last known job state.
+      }
+    }
+    void loadJobs()
+    const timer = setInterval(() => { void loadJobs() }, 1000)
+    return () => {
+      alive = false
+      clearInterval(timer)
+    }
+  }, [open, repoRoot, api])
 
   if (!open || !data) return null
 
@@ -138,6 +162,22 @@ export function CachePopover({ open, anchorRect, data, api, onClose, onRefresh, 
       {showUpdateBar && binary.updateAvailable && (
         <div className="cbm-card" style={{ padding: 8 }}>
           <BinarySetupBar mode="update" binary={binary} api={api} onDone={() => onRefresh?.()} />
+        </div>
+      )}
+
+      {jobs.length > 0 && (
+        <div className="cbm-card" style={{ padding: 8, marginBottom: 8 }} aria-live="polite">
+          {jobs.map((job) => (
+            <div key={job.taskId} className="cbm-job" data-job-state={jobStateOf(job)}>
+              <div className="cbm-between">
+                <span className="cbm-muted">后台任务{job.rebuild ? '（重建）' : ''}</span>
+                <span>{jobLabel(job)}</span>
+              </div>
+              <div className="cbm-progress cbm-progress-indeterminate" role="progressbar" aria-label={`后台任务：${jobLabel(job)}`}>
+                <span />
+              </div>
+            </div>
+          ))}
         </div>
       )}
 

@@ -6,6 +6,7 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { NavHeader } from '../components/NavHeader.jsx'
 import { StatusBadge } from '../components/StatusBadge.jsx'
+import { jobLabel, jobStateOf } from '../job-state.mjs'
 
 /**
  * Format byte count into a short human-readable string.
@@ -79,7 +80,7 @@ export function ProjectsPage({ api, onNavigate, onOpenGraph, onOpenSettings }) {
       if (action === 'update') {
         await api.call('cbm:projects.index', { repoRoot, mode: 'fast' })
       } else if (action === 'rebuild') {
-        await api.call('cbm:projects.index', { repoRoot, mode: 'moderate', force: true })
+        await api.call('cbm:projects.index', { repoRoot, mode: 'moderate', force: true, rebuild: true })
       } else if (action === 'changes') {
         const res = await api.call('cbm:projects.changes', { repoRoot })
         setDetailText(`变更影响 (${repoRoot})：\n${res.raw || '无变更'}`)
@@ -230,14 +231,27 @@ export function ProjectsPage({ api, onNavigate, onOpenGraph, onOpenSettings }) {
       )}
 
       <section className="cbm-card">
-        <strong>后台队列（{data?.queue?.length || 0} 等待）· 最近任务</strong>
+        <strong>后台任务（{(data?.jobs || []).filter((j) => jobStateOf(j) !== 'succeeded').length || 0} 排队或进行中）· 最近任务</strong>
+        {(data?.jobs || []).map((j) => (
+          <div key={j.taskId} className="cbm-job" data-job-state={jobStateOf(j)}>
+            <div className="cbm-between">
+              <span className="cbm-mono">{j.repoRoot} ({j.mode}/{j.source}{j.rebuild ? '/重建' : ''})</span>
+              <span className="cbm-muted">{jobLabel(j)}</span>
+            </div>
+            {jobStateOf(j) !== 'succeeded' && (
+              <div className="cbm-progress cbm-progress-indeterminate" role="progressbar" aria-label={`${j.repoRoot}：${jobLabel(j)}`}>
+                <span />
+              </div>
+            )}
+          </div>
+        ))}
         {(data?.history || []).length === 0 ? (
           <div className="cbm-muted" style={{ marginTop: 4 }}>暂无已完成任务。</div>
         ) : (
           (data.history || []).slice(0, 10).map((t) => (
             <div key={t.taskId} className="cbm-between" style={{ padding: '4px 0', borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-              <span className="cbm-mono">{t.repoRoot} ({t.mode}/{t.source})</span>
-              <span className="cbm-muted">{t.status} · {t.durationMs || 0}ms</span>
+              <span className="cbm-mono">{t.repoRoot} ({t.mode}/{t.source}{t.rebuild ? '/重建' : ''})</span>
+              <span className="cbm-muted">{jobLabel(t)} · {t.status} · {t.durationMs || 0}ms</span>
             </div>
           ))
         )}
