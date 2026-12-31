@@ -64,53 +64,54 @@ export function apply(ctx) {
       }
     }
 
-    // Mount P0 composer toolbar button inside `conversation.input.left`.
-    if (typeof connScope.inject === 'function') {
-      connScope.inject(['slots'], (slotScope) => {
-        const registerButton = () => slotScope.slots.register({
-          slot: 'conversation.input.left',
+    function ComposerButtonSeat(props = {}) {
+      const useSession = typeof props.useSession === 'function' ? props.useSession : null
+      const cwd = useSession ? useSession((session) => session?.cwd) : props.cwd
+      return React.createElement(ComposerCacheButton, {
+        api,
+        cwd,
+        sessionId: props.sessionId,
+        compact: Boolean(props.compact),
+        onNavigate: navigate,
+        onOpenGraph: openGraph,
+      })
+    }
+
+    const mountUi = (uiScope) => {
+      uiScope.effect(() => uiScope.slots.inject('conversation.input.left', () =>
+        uiScope.slots.register({
+          name: 'conversation.input.left',
           id: 'dsh-code-cache/composer-button',
           order: 45,
-          render: (slotProps = {}) => React.createElement(ComposerCacheButton, {
-            api,
-            cwd: slotProps.cwd,
-            sessionId: slotProps.sessionId,
-            compact: Boolean(slotProps.compact),
-            onNavigate: navigate,
-            onOpenGraph: openGraph,
-          }),
-        })
-        if (typeof slotScope.effect === 'function') {
-          slotScope.effect(registerButton, 'code-cache-ui: composer button')
-        } else {
-          registerButton()
-        }
-      })
+        }, ComposerButtonSeat)
+      ), 'code-cache-ui: composer button')
 
-      // Mount P1–P4 right-sidebar tabs.
-      connScope.inject(['sidebarRightTabs'], (tabScope) => {
-        for (const spec of TAB_SPECS) {
-          const registerTab = () => tabScope.sidebarRightTabs.register({
-            id: spec.id,
-            kind: spec.kind,
-            priority: spec.order,
-            title: spec.title,
-            keepMounted: true,
-            guide: { label: spec.title, order: spec.order },
-            render: () => React.createElement(spec.Component, {
-              api,
-              onNavigate: navigate,
-              onOpenGraph: openGraph,
-              onOpenSettings: openSettings,
-            }),
-          })
-          if (typeof tabScope.effect === 'function') {
-            tabScope.effect(registerTab, `code-cache-ui: tab ${spec.kind}`)
-          } else {
-            registerTab()
-          }
-        }
-      })
+      for (const spec of TAB_SPECS) {
+        const TabSeat = () => React.createElement(spec.Component, {
+          api,
+          onNavigate: navigate,
+          onOpenGraph: openGraph,
+          onOpenSettings: openSettings,
+        })
+        uiScope.effect(() => uiScope.slots.inject('sidebar.right.pane.tab', () =>
+          uiScope.slots.register({
+            name: 'sidebar.right.pane.tab',
+            key: spec.id,
+          }, TabSeat)
+        ), `code-cache-ui: tab body ${spec.kind}`)
+        uiScope.effect(() => uiScope.sidebarRightTabs.register({
+          id: spec.id,
+          kind: spec.kind,
+          priority: 'extension',
+          title: () => spec.title,
+          keepMounted: true,
+          guide: [{ id: spec.kind, order: spec.order, title: () => spec.title }],
+        }), `code-cache-ui: tab type ${spec.kind}`)
+      }
+    }
+
+    if (typeof connScope.inject === 'function') {
+      connScope.inject(['slots', 'sidebarRightTabs'], mountUi)
     }
   })
 }

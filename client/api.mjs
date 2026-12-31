@@ -1,6 +1,6 @@
 /**
  * Browser-side RPC client wrapper around `@deepseek-ai/dsh-client-connection`.
- * Provides typed invoke helpers and event-stream subscription for P0–P4 views.
+ * Provides typed invoke helpers and polling subscriptions for P0–P4 views.
  * @module dsh-code-cache/client/api
  */
 
@@ -12,7 +12,7 @@
  */
 export function createClientApi(connection) {
   /**
-   * Call one host RPC channel and unwrap `{ ok, data }`.
+   * Call one code-cache endpoint through DSH 0.4's `/cbm` RPC channel.
    *
    * @param {string} channel - RPC channel name (e.g. `cbm:badge.status`).
    * @param {object} [params={}] - Request payload.
@@ -22,27 +22,22 @@ export function createClientApi(connection) {
     if (!connection?.rpc || typeof connection.rpc.call !== 'function') {
       throw new Error('DSH connection RPC service unavailable')
     }
-    const res = await connection.rpc.call(channel, params)
-    if (res && typeof res === 'object' && 'ok' in res) {
-      if (!res.ok) throw new Error(res.error?.message || `RPC error on ${channel}`)
-      return res.data
-    }
-    return res
+    const endpoint = channel.startsWith('cbm:') ? channel.slice('cbm:'.length) : channel
+    const res = await connection.rpc.call('/cbm', endpoint, params)
+    if (!res?.ok) throw new Error(res?.error?.message || `RPC error on ${channel}`)
+    return res.value
   }
 
   /**
-   * Subscribe to batched `cbm:event` push notifications from the host.
+   * Refresh periodically because DSH 0.4 no longer exposes host push events.
    *
    * @param {(events: Array<object>) => void} listener - Callback receiving event batches.
    * @returns {() => void} Unsubscribe disposer.
    */
   function subscribe(listener) {
-    if (!connection || typeof connection.on !== 'function') return () => {}
-    const handler = (batch) => {
-      listener(Array.isArray(batch) ? batch : [batch])
-    }
-    const off = connection.on('cbm:event', handler)
-    return typeof off === 'function' ? off : () => connection.off?.('cbm:event', handler)
+    if (typeof listener !== 'function') return () => {}
+    const timer = setInterval(() => listener([]), 5_000)
+    return () => clearInterval(timer)
   }
 
   return { call, subscribe }

@@ -5,7 +5,3 @@
     - id: code-cache
       name: dsh-code-cache
       config: {}
-
-    - id: code-cache-ui
-      name: dsh-code-cache/client
-      config: {}

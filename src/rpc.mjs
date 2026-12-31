@@ -1,6 +1,6 @@
 /**
  * Host <-> Browser RPC contract over `@deepseek-ai/dsh-client-connection`.
- * Registers all 25 RPC channels and throttled `cbm:event` push broadcasting.
+ * Registers one DSH 0.4 `/cbm` channel and dispatches its 25 legacy endpoints.
  * @module dsh-code-cache/rpc
  */
 
@@ -10,7 +10,7 @@ import { forceRepairDaemon } from './preflight.mjs'
 import { predictRouteDecision } from './router.mjs'
 import { resolveUpstreamCacheDir } from './storage.mjs'
 import { checkForBinaryUpdate, performSafeBinaryUpdate } from './updater.mjs'
-import { EVENT_TYPES, INDEX_STATUS, RPC_CHANNELS, RPC_EVENT_CHANNEL, SCOPE_MODE } from './types.mjs'
+import { EVENT_TYPES, INDEX_STATUS, RPC_CHANNELS, RPC_SERVER_CHANNEL, SCOPE_MODE } from './types.mjs'
 
 /** Wrap handler result in the unified `{ ok, data } | { ok, error }` envelope. */
 function ok(data) {
@@ -290,62 +290,60 @@ export function createRpcHandlers(services) {
 }
 
 /**
- * Register all 25 RPC handlers and throttled `cbm:event` broadcaster on `connection`.
+ * Register all 25 handlers on the single DSH 0.4 `/cbm` channel.
+ * DSH 0.4 handlers receive `(endpoint, payload, signal, peer)` and return a
+ * `{ ok: true, value } | { ok: false, error }` envelope.
  *
  * @param {object} scope - Cordis scope exposing `connection`.
  * @param {object} services - Plugin service bundle.
- * @returns {{ registeredChannels: string[], emit: Function }} Registration metadata.
+ * @returns {{ registeredChannels: string[], registeredEndpoints: string[], channel: string, emit: Function }} Registration metadata.
  */
 export function registerRpcServer(scope, services) {
   const connection = scope?.connection
   if (!connection?.rpc || typeof connection.rpc.handle !== 'function') {
-    return { registeredChannels: [], emit: () => {} }
+    return { registeredChannels: [], registeredEndpoints: [], channel: RPC_SERVER_CHANNEL, emit: () => {} }
   }
 
   const handlers = createRpcHandlers(services)
-  const registeredChannels = []
-  const disposers = []
-
+  const endpoints = new Map()
   for (const channel of RPC_CHANNELS) {
     const handler = handlers[channel]
-    if (!handler) continue
-    const wrapped = async (params) => {
-      try {
-        return await handler(params || {})
-      } catch (err) {
-        return fail('INTERNAL_ERROR', err instanceof Error ? err.message : String(err))
+    if (handler) endpoints.set(channel.slice('cbm:'.length), handler)
+  }
+
+  const handle = async (endpoint, payload) => {
+    const handler = endpoints.get(endpoint)
+    if (!handler) {
+      return { ok: false, error: { code: 'NOT_FOUND', message: `Unknown code-cache endpoint: ${String(endpoint)}`, details: {} } }
+    }
+    try {
+      const res = await handler(payload && typeof payload === 'object' ? payload : {})
+      if (res?.ok) return { ok: true, value: res.data }
+      return {
+        ok: false,
+        error: {
+          code: res?.error?.code || 'INTERNAL_ERROR',
+          message: res?.error?.message || 'RPC handler failed',
+          details: {},
+        },
+      }
+    } catch (err) {
+      return {
+        ok: false,
+        error: { code: 'INTERNAL_ERROR', message: err instanceof Error ? err.message : String(err), details: {} },
       }
     }
-    const dispose = connection.rpc.handle(channel, wrapped)
-    if (typeof dispose === 'function') disposers.push(dispose)
-    registeredChannels.push(channel)
   }
 
-  // Coalesce rapid event bursts to one push every 200ms.
-  let pendingEvents = []
-  let flushTimer = null
-  const emit = (eventType, payload) => {
-    pendingEvents.push({ type: eventType, ts: new Date().toISOString(), payload })
-    if (flushTimer) return
-    flushTimer = setTimeout(() => {
-      flushTimer = null
-      const batch = pendingEvents
-      pendingEvents = []
-      try {
-        connection.emit?.(RPC_EVENT_CHANNEL, batch)
-      } catch {
-        // Ignore disconnected client listeners.
-      }
-    }, 200)
-    flushTimer.unref?.()
+  const dispose = connection.rpc.handle(RPC_SERVER_CHANNEL, handle)
+  if (typeof dispose === 'function' && typeof scope?.effect === 'function') {
+    scope.effect(() => dispose, 'code-cache: rpc handler')
   }
 
-  if (typeof scope.effect === 'function') {
-    scope.effect(() => () => {
-      if (flushTimer) clearTimeout(flushTimer)
-      for (const dispose of disposers) dispose()
-    }, 'code-cache: rpc handlers')
+  return {
+    registeredChannels: RPC_CHANNELS.filter(channel => handlers[channel]),
+    registeredEndpoints: [...endpoints.keys()],
+    channel: RPC_SERVER_CHANNEL,
+    emit: () => {},
   }
-
-  return { registeredChannels, emit }
 }

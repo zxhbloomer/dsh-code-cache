@@ -230,7 +230,10 @@ export const RPC_CHANNELS = Object.freeze([
   'cbm:scope.set',
 ])
 
-/** Real-time server push event channel. */
+/** Absolute RPC channel registered on the DSH 0.4 host connection. */
+export const RPC_SERVER_CHANNEL = '/cbm'
+
+/** Legacy push event name (DSH 0.4 has no host connection.emit channel). */
 export const RPC_EVENT_CHANNEL = 'cbm:event'
 
 /** Supported JSON Schema keywords verified against DSH's strict subset. */

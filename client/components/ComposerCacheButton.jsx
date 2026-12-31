@@ -36,10 +36,8 @@ export function ComposerCacheButton({ api, cwd, sessionId, compact = false, onNa
 
   useEffect(() => {
     void load()
-    const off = api.subscribe(() => { void load() })
     const timer = setInterval(() => { void load() }, 15_000)
     return () => {
-      off?.()
       clearInterval(timer)
     }
   }, [api, load])

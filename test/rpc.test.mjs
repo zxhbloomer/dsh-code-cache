@@ -7,7 +7,7 @@ import { registerRpcServer } from '../src/rpc.mjs'
 import { ObservabilityStore } from '../src/metrics.mjs'
 import { EventLogger } from '../src/logger.mjs'
 import { resolveConfig } from '../src/config.mjs'
-import { RPC_CHANNELS, RPC_EVENT_CHANNEL } from '../src/types.mjs'
+import { RPC_CHANNELS, RPC_SERVER_CHANNEL } from '../src/types.mjs'
 
 const tempDirs = []
 function makeTemp(prefix) {
@@ -21,7 +21,7 @@ after(() => {
 })
 
 describe('rpc', () => {
-  it('registers all 25 exact RPC channels and enforces confirm guards', async () => {
+  it('registers 25 endpoints on the DSH 0.4 channel and enforces confirm guards', async () => {
     const dir = makeTemp('cbm-rpc-')
     const handlers = new Map()
     const emitted = []
@@ -62,33 +62,41 @@ describe('rpc', () => {
       listProjects: async () => ({ ok: true, projects: [] }),
     }
 
-    const { registeredChannels, emit } = registerRpcServer(scope, { client, engine, router, metrics, logger, config })
+    const registration = registerRpcServer(scope, { client, engine, router, metrics, logger, config })
+    const { registeredChannels, registeredEndpoints, channel, emit } = registration
+    const call = (endpoint, payload) => handlers.get(RPC_SERVER_CHANNEL)(endpoint, payload)
     assert.equal(RPC_CHANNELS.length, 25)
     assert.deepEqual(registeredChannels, [...RPC_CHANNELS])
+    assert.equal(channel, '/cbm')
+    assert.equal(handlers.size, 1)
+    assert.deepEqual(registeredEndpoints, RPC_CHANNELS.map((name) => name.slice(4)))
 
     // Confirm guards must reject unconfirmed destructive/install/update calls.
-    assert.equal((await handlers.get('cbm:metrics.reset')({})).ok, false)
-    assert.equal((await handlers.get('cbm:metrics.reset')({ confirm: true })).ok, true)
-    assert.equal((await handlers.get('cbm:binary.install')({})).ok, false)
-    assert.equal((await handlers.get('cbm:binary.update')({})).ok, false)
+    const unconfirmed = await call('metrics.reset', {})
+    assert.equal(unconfirmed.ok, false)
+    assert.equal(unconfirmed.error.code, 'CONFIRM_REQUIRED')
+    assert.equal((await call('metrics.reset', { confirm: true })).ok, true)
+    assert.equal((await call('binary.install', {})).ok, false)
+    assert.equal((await call('binary.update', {})).ok, false)
 
     // Prompt generator returns actionable DSH prompt text.
-    const promptRes = await handlers.get('cbm:binary.prompt')({ action: 'install' })
+    const promptRes = await call('binary.prompt', { action: 'install' })
     assert.equal(promptRes.ok, true)
-    assert.ok(promptRes.data.prompt.includes('--skip-config'))
+    assert.ok(promptRes.value.prompt.includes('--skip-config'))
 
     // Inject toggle updates router/config.
-    const injRes = await handlers.get('cbm:config.patchInject')({ autoInject: false })
+    const injRes = await call('config.patchInject', { autoInject: false })
     assert.equal(injRes.ok, true)
-    assert.equal(injRes.data.autoInject, false)
+    assert.equal(injRes.value.autoInject, false)
 
-    // Throttled event batching emits a single push after burst.
+    // DSH 0.4 removed host push events; legacy emit is a harmless no-op.
     emit('index.ready', { a: 1 })
-    emit('index.ready', { a: 2 })
-    await new Promise((r) => setTimeout(r, 260))
-    assert.equal(emitted.length, 1)
-    assert.equal(emitted[0].channel, RPC_EVENT_CHANNEL)
-    assert.equal(emitted[0].batch.length, 2)
+    await new Promise((r) => setTimeout(r, 220))
+    assert.equal(emitted.length, 0)
+
+    const missing = await call('does.not.exist', {})
+    assert.equal(missing.ok, false)
+    assert.equal(missing.error.code, 'NOT_FOUND')
 
     scope._dispose()
     assert.equal(handlers.size, 0)
