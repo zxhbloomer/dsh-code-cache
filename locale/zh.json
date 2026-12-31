@@ -1,0 +1,38 @@
+{
+  "plugin": {
+    "name": "代码缓存",
+    "shortName": "代码缓存",
+    "description": "连接 codebase-memory-mcp 代码图谱：底栏状态入口与自动引导开关、强类型原生工具、二进制安装/更新助手、局部目录索引、命中率观测与结构化日志。"
+  },
+  "status": {
+    "not_installed": "未安装引擎",
+    "daemon_conflict": "Daemon 冲突",
+    "not_indexed": "未建立缓存",
+    "queued": "排队中",
+    "indexing": "建立中",
+    "ready": "已就绪",
+    "partial": "局部缓存",
+    "updating": "更新中",
+    "stale": "待刷新",
+    "degraded": "降级",
+    "error": "异常",
+    "skipped": "已跳过",
+    "circuit_open": "已熔断"
+  },
+  "actions": {
+    "buildIndex": "立即建立缓存",
+    "incrementalUpdate": "增量更新",
+    "rebuild": "重建缓存",
+    "repairDaemon": "修复旧 Daemon",
+    "installPrompt": "发送自动安装提示词给 DSH",
+    "directInstall": "直接下载安装",
+    "updatePrompt": "发送更新提示词",
+    "directUpdate": "自动安全更新",
+    "openGraph": "打开图谱",
+    "openOverview": "总览",
+    "openProjects": "索引管理",
+    "openMetrics": "命中与提速",
+    "openLogs": "日志排错",
+    "openSettings": "设置"
+  }
+}

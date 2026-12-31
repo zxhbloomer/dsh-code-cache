@@ -1,0 +1,38 @@
+{
+  "plugin": {
+    "name": "Code Cache",
+    "shortName": "Code Cache",
+    "description": "Unified codebase-memory-mcp plugin for DeepSeek Harness: typed native tools, composer cache badge and popover, auto-inject switch, binary install/update assistant, scoped indexing, observability metrics, and structured logs."
+  },
+  "status": {
+    "not_installed": "Not Installed",
+    "daemon_conflict": "Daemon Conflict",
+    "not_indexed": "Not Indexed",
+    "queued": "Queued",
+    "indexing": "Indexing",
+    "ready": "Ready",
+    "partial": "Partial",
+    "updating": "Updating",
+    "stale": "Stale",
+    "degraded": "Degraded",
+    "error": "Error",
+    "skipped": "Skipped",
+    "circuit_open": "Circuit Open"
+  },
+  "actions": {
+    "buildIndex": "Build Cache",
+    "incrementalUpdate": "Incremental Update",
+    "rebuild": "Rebuild Cache",
+    "repairDaemon": "Repair Daemon",
+    "installPrompt": "Send Install Prompt",
+    "directInstall": "Install Directly",
+    "updatePrompt": "Send Update Prompt",
+    "directUpdate": "Update Safely",
+    "openGraph": "Open Graph",
+    "openOverview": "Overview",
+    "openProjects": "Projects",
+    "openMetrics": "Metrics",
+    "openLogs": "Logs",
+    "openSettings": "Settings"
+  }
+}

@@ -1,0 +1,85 @@
+{
+  "name": "dsh-code-cache",
+  "version": "1.0.0",
+  "description": "Unified DeepSeek Harness plugin for Codebase Memory MCP: typed native tools, composer cache badge & popover, auto-inject switch, binary install/update assistant, partial directory indexing, observability metrics, and structured logs.",
+  "type": "module",
+  "main": "./src/index.mjs",
+  "exports": {
+    ".": "./src/index.mjs",
+    "./tools": "./src/tools.mjs",
+    "./engine": "./src/engine.mjs",
+    "./client": "./dist/client.js",
+    "./hook": "./src/router.mjs",
+    "./server": "./src/rpc.mjs",
+    "./config": "./src/config.mjs",
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "cbm-mcp-preflight": "./bin/cbm-mcp-preflight"
+  },
+  "files": [
+    "src",
+    "client",
+    "dist",
+    "bin",
+    "skills",
+    "locale",
+    "cordis.patch.yml",
+    "README.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "engines": {
+    "node": ">=18.0.0 <25.0.0",
+    "dsh": ">=0.2.0 <0.3.0"
+  },
+  "scripts": {
+    "build:client": "node scripts/build-client.mjs",
+    "test": "node --test test/*.test.mjs",
+    "pack:check": "npm pack --dry-run"
+  },
+  "dependencies": {
+    "@deepseek-ai/schemastery": "^3.19.0"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": ">=4.0.1-rc.1 <5.0.0-0",
+    "@deepseek-ai/dsh-tools": ">=0.2.0 <0.3.0-0",
+    "@deepseek-ai/dsh-system-prompt": ">=0.2.0 <0.3.0-0",
+    "@deepseek-ai/dsh-skill": ">=0.2.0 <0.3.0-0",
+    "@deepseek-ai/dsh-commands": ">=0.2.0 <0.3.0-0",
+    "@deepseek-ai/dsh-client-connection": ">=0.2.0 <0.3.0-0",
+    "@deepseek-ai/dsh-client-ui-slots": ">=0.2.0 <0.3.0-0",
+    "@deepseek-ai/dsh-client-ui-sidebar-right": ">=0.2.0 <0.3.0-0",
+    "@deepseek-ai/dsh-client-ui-conversation": ">=0.2.0 <0.3.0-0",
+    "react": ">=18.0.0 <20.0.0",
+    "react-dom": ">=18.0.0 <20.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/cordis": { "optional": true },
+    "@deepseek-ai/dsh-tools": { "optional": true },
+    "@deepseek-ai/dsh-system-prompt": { "optional": true },
+    "@deepseek-ai/dsh-skill": { "optional": true },
+    "@deepseek-ai/dsh-commands": { "optional": true },
+    "@deepseek-ai/dsh-client-connection": { "optional": true },
+    "@deepseek-ai/dsh-client-ui-slots": { "optional": true },
+    "@deepseek-ai/dsh-client-ui-sidebar-right": { "optional": true },
+    "@deepseek-ai/dsh-client-ui-conversation": { "optional": true },
+    "react": { "optional": true },
+    "react-dom": { "optional": true }
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "codebase-memory",
+    "codebase-memory-mcp",
+    "code-cache",
+    "knowledge-graph",
+    "ast"
+  ],
+  "license": "MIT"
+}

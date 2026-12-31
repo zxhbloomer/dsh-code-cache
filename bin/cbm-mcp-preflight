@@ -1,0 +1,133 @@
+#!/usr/bin/env bash
+# cbm-mcp-preflight — Run a fast health check before exec-ing codebase-memory-mcp.
+#
+# When the binary is upgraded while an older `--cbm-daemon-internal` daemon is
+# still alive, writes (`index_repository` / CLI) fail with exact-build admission
+# errors while read calls continue to work. This wrapper clears stale daemons
+# when detected and then execs the real binary without touching stdout.
+#
+# Test overrides: CBM_PREFLIGHT_BIN, CBM_PREFLIGHT_KILL_PATTERN,
+# CBM_PREFLIGHT_LOG, CBM_PREFLIGHT_NO_LOG, CBM_PREFLIGHT_JSON.
+set -u
+
+BIN="${CBM_PREFLIGHT_BIN:-$(command -v codebase-memory-mcp 2>/dev/null || true)}"
+KILL_PATTERN="${CBM_PREFLIGHT_KILL_PATTERN:-codebase-memory-mcp --cbm-daemon-internal}"
+LOG="${CBM_PREFLIGHT_LOG:-$HOME/.cache/codebase-memory-mcp/logs/repairs.log}"
+PROBE_TICKS=40
+KILL_WAIT_TICKS=50
+
+log_msg() {
+  [ -n "${CBM_PREFLIGHT_NO_LOG:-}" ] && return 0
+  mkdir -p "$(dirname "$LOG")" 2>/dev/null || true
+  printf "%s cbm-mcp-preflight pid=%s %s\n" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$$" "$*" >>"$LOG" 2>/dev/null || true
+}
+
+probe() {
+  local err rc i=0 pid
+  err="$(mktemp 2>/dev/null || echo /tmp/cbm-probe.$$)"
+  ( "$BIN" cli list_projects </dev/null >/dev/null 2>"$err" ) &
+  pid=$!
+  while kill -0 "$pid" 2>/dev/null; do
+    i=$((i + 1))
+    [ "$i" -ge "$PROBE_TICKS" ] && break
+    sleep 0.1
+  done
+  if kill -0 "$pid" 2>/dev/null; then
+    kill -TERM "$pid" 2>/dev/null || true
+    wait "$pid" 2>/dev/null || true
+    rm -f "$err"
+    return 3
+  fi
+  wait "$pid"; rc=$?
+  if [ "$rc" -eq 0 ]; then
+    rm -f "$err"
+    return 0
+  fi
+  if grep -qE "could not be verified safely|pre-coordination or unverified|exact-build admission" "$err" 2>/dev/null; then
+    rm -f "$err"
+    return 2
+  fi
+  rm -f "$err"
+  return 1
+}
+
+daemon_pids() {
+  pgrep -f "$KILL_PATTERN" 2>/dev/null || true
+}
+
+repair() {
+  local reason="$1" pids p i=0
+  pids="$(daemon_pids)"
+  if [ -z "$pids" ]; then
+    log_msg "repair-skipped reason=$reason no-pid-matched"
+    return 1
+  fi
+  log_msg "repair reason=$reason victims=$(echo $pids | tr '\n' ',')"
+  for p in $pids; do
+    [ "$p" = "$$" ] && continue
+    [ "$p" = "$PPID" ] && continue
+    [ "$p" = "1" ] && continue
+    kill -TERM "$p" 2>/dev/null || true
+  done
+  while [ "$i" -lt "$KILL_WAIT_TICKS" ]; do
+    pgrep -f "$KILL_PATTERN" >/dev/null 2>&1 || break
+    i=$((i + 1))
+    sleep 0.1
+  done
+  if pgrep -f "$KILL_PATTERN" >/dev/null 2>&1; then
+    for p in $(daemon_pids); do
+      [ "$p" = "$$" ] && continue
+      [ "$p" = "$PPID" ] && continue
+      [ "$p" = "1" ] && continue
+      kill -KILL "$p" 2>/dev/null || true
+    done
+    log_msg "repair escalate=SIGKILL reason=$reason"
+  fi
+  return 0
+}
+
+main() {
+  local rc=0 rc2=0
+  case "$BIN" in
+    *cbm-mcp-preflight*)
+      log_msg "fatal self-reference bin=$BIN"
+      exit 127
+      ;;
+  esac
+  if [ -z "$BIN" ] || [ ! -x "$BIN" ]; then
+    log_msg "fatal binary-not-executable bin=${BIN:-<empty>}"
+    if [ "${CBM_PREFLIGHT_JSON:-}" = "1" ]; then
+      printf '{"ok":false,"status":"not_installed","repaired":false}\n' >&2
+    else
+      echo "cbm-mcp-preflight: codebase-memory-mcp not found" >&2
+    fi
+    exit 127
+  fi
+
+  probe || rc=$?
+  if [ "$rc" -eq 0 ]; then
+    log_msg "ok probe=healthy"
+    if [ "${1:-}" = "--probe-only" ]; then
+      printf '{"ok":true,"status":"healthy","repaired":false}\n' >&2
+      exit 0
+    fi
+    exec "$BIN" "$@"
+  fi
+
+  if [ "$rc" -eq 2 ]; then
+    repair "probe=generation-conflict"
+    probe || rc2=$?
+    log_msg "after-repair probe=$rc2"
+    if [ "${1:-}" = "--probe-only" ]; then
+      printf '{"ok":%s,"status":"after_repair","probeBefore":2,"probeAfter":%s,"repaired":true}\n' "$( [ "$rc2" -eq 0 ] && echo true || echo false )" "$rc2" >&2
+      exit "$rc2"
+    fi
+  elif [ "${1:-}" = "--probe-only" ]; then
+    printf '{"ok":false,"status":"probe_failed","probeBefore":%s,"repaired":false}\n' "$rc" >&2
+    exit "$rc"
+  fi
+
+  exec "$BIN" "$@"
+}
+
+main "$@"
